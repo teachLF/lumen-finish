@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  html[data-theme="midnight"] body {
+    background-color: #121212;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-cairo), var(--font-ibm-arabic), sans-serif;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-jetbrains), monospace;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* تخصيص شريط التمرير بشكل هادئ */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.22);
+}

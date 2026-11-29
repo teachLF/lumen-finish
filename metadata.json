@@ -1,0 +1,6 @@
+{
+  "name": "نُور AI — منصة الذكاء الاصطناعي العربية",
+  "description": "منصة ذكاء اصطناعي عربية متكاملة للمحادثات الذكية، البحث المباشر في الويب، الذاكرة التراكمية، وإدارة الحسابات.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

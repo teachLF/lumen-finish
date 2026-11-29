@@ -1,0 +1,17 @@
+{
+  "name": "noor-ai-platform",
+  "version": "1.0.0",
+  "description": "نُور AI — منصة ذكاء اصطناعي عربية متكاملة على Vercel وSupabase وTokenHarbor وSerper",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "dev": "vercel dev",
+    "lint": "node --check api/*.js api/admin/*.js lib/*.js public/app.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.49.1"
+  }
+}

@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="obsidian">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lumen — مساعد الذكاء الاصطناعي</title>
+    <meta
+      name="description"
+      content="Lumen منصة ذكاء اصطناعي عربية متكاملة للمحادثات الذكية، البحث المباشر في الويب، الذاكرة التراكمية، وإدارة الحسابات."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  </head>
+  <body>
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <!-- شاشة التحقق من الإعدادات الأولية -->
+    <section id="setup-banner" class="setup-banner hidden">
+      <div class="setup-card">
+        <div class="lumen-mark-lg" aria-hidden="true">◎</div>
+        <h1>مرحباً بك في Lumen</h1>
+        <p>
+          لبدء تشغيل المنصة بالكامل، تأكد من ضبط متغيرات البيئة في Vercel أو ملف <code>.env</code>:
+          <code>SUPABASE_URL</code> و<code>SUPABASE_ANON_KEY</code> و<code>SUPABASE_SERVICE_ROLE_KEY</code>
+          و<code>TH_URL</code> و<code>TH_KEY</code>.
+        </p>
+      </div>
+    </section>
+
+    <!-- واجهة المصادقة -->
+    <main id="auth-view" class="auth-shell hidden">
+      <div class="auth-panel">
+        <div class="auth-brand">
+          <div class="lumen-mark" aria-hidden="true">◎</div>
+          <div>
+            <h1 class="brand-title">Lumen</h1>
+            <p class="brand-subtitle">منصة الذكاء الاصطناعي العربية</p>
+          </div>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button type="button" class="auth-tab active" data-auth-mode="login">تسجيل الدخول</button>
+          <button type="button" class="auth-tab" data-auth-mode="register">إنشاء حساب</button>
+          <button type="button" class="auth-tab" data-auth-mode="forgot">استعادة المرور</button>
+        </div>
+
+        <form id="auth-form" class="auth-form" novalidate>
+          <div id="auth-username-group" class="form-group hidden">
+            <label for="auth-username">اسم المستخدم</label>
+            <input
+              id="auth-username"
+              type="text"
+              autocomplete="name"
+              placeholder="مثال: سارة العتيبي"
+              minlength="2"
+              maxlength="60"
+            />
+          </div>
+
+          <div id="auth-email-group" class="form-group">
+            <label for="auth-email">البريد الإلكتروني</label>
+            <input
+              id="auth-email"
+              type="email"
+              autocomplete="email"
+              placeholder="name@example.com"
+              dir="ltr"
+              required
+            />
+          </div>
+
+          <div id="auth-password-group" class="form-group">
+            <label for="auth-password">كلمة المرور</label>
+            <input
+              id="auth-password"
+              type="password"
+              autocomplete="current-password"
+              placeholder="••••••••"
+              minlength="8"
+              dir="ltr"
+              required
+            />
+          </div>
+
+          <div id="auth-confirm-group" class="form-group hidden">
+            <label for="auth-password-confirm">تأكيد كلمة المرور</label>
+            <input
+              id="auth-password-confirm"
+              type="password"
+              autocomplete="new-password"
+              placeholder="••••••••"
+              minlength="8"
+              dir="ltr"
+            />
+          </div>
+
+          <div id="auth-notice" class="auth-notice hidden"></div>
+          <div id="auth-error" class="auth-error hidden"></div>
+
+          <button id="auth-submit-btn" type="submit" class="btn-primary w-full">
+            تسجيل الدخول
+          </button>
+        </form>
+      </div>
+    </main>
+
+    <!-- مساحة العمل الرئيسية -->
+    <div id="app-shell" class="app-shell hidden">
+      <div id="sidebar-overlay" class="sidebar-overlay hidden"></div>
+
+      <!-- القائمة الجانبية الداكنة -->
+      <aside id="sidebar" class="sidebar" aria-label="المحادثات والإعدادات">
+        <div class="sidebar-header">
+          <div class="sidebar-brand">
+            <div class="lumen-mark-sm" aria-hidden="true">◎</div>
+            <span class="sidebar-brand-name">Lumen</span>
+          </div>
+          <div class="sidebar-header-icons">
+            <button
+              id="sidebar-search-toggle-btn"
+              type="button"
+              class="icon-btn-clean"
+              title="بحث في المحادثات"
+              aria-label="بحث في المحادثات"
+            >
+              ⌕
+            </button>
+            <button
+              id="collapse-sidebar-btn"
+              type="button"
+              class="icon-btn-clean"
+              title="طي القائمة"
+              aria-label="طي القائمة الجانبية"
+            >
+              ◧
+            </button>
+          </div>
+        </div>
+
+        <div class="sidebar-actions">
+          <button id="new-chat-btn" type="button" class="sidebar-nav-btn">
+            <span class="nav-icon">✎</span>
+            <span>دردشة جديدة</span>
+          </button>
+          <button id="sidebar-web-search-btn" type="button" class="sidebar-nav-btn muted">
+            <span class="nav-icon">⊕</span>
+            <span>بحث في الويب</span>
+          </button>
+          <div id="sidebar-search-box" class="search-box hidden">
+            <input
+              id="chat-search-input"
+              type="search"
+              placeholder="ابحث في المحادثات..."
+              aria-label="البحث في المحادثات"
+            />
+          </div>
+        </div>
+
+        <div class="sidebar-section-label">المحادثات الأخيرة</div>
+        <nav id="chat-list" class="chat-list" aria-label="سجل المحادثات"></nav>
+
+        <div class="sidebar-footer">
+          <div class="user-card">
+            <button id="open-profile-btn" type="button" class="user-profile-trigger">
+              <div id="user-avatar-wrap" class="user-avatar">L</div>
+              <div class="user-meta">
+                <span id="sidebar-username" class="user-name">مستخدم</span>
+                <span id="sidebar-quota-text" class="user-email tabular-nums">متبقي 5 / 5 اليوم</span>
+                <span id="sidebar-email" class="hidden"></span>
+              </div>
+            </button>
+            <div class="user-card-actions">
+              <button id="open-admin-btn" type="button" class="btn-subtle hidden">
+                لوحة الإدارة
+              </button>
+              <button id="logout-btn" type="button" class="btn-subtle danger-text">خروج</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- منطقة المحادثة والإدارة -->
+      <div class="main-area">
+        <header class="topbar">
+          <div class="topbar-start">
+            <button
+              id="expand-sidebar-btn"
+              type="button"
+              class="icon-btn-clean"
+              title="فتح القائمة"
+              aria-label="فتح القائمة الجانبية"
+            >
+              ◧
+            </button>
+            <h2 id="current-chat-title" class="topbar-title">Lumen</h2>
+          </div>
+
+          <div class="topbar-end">
+            <button id="theme-toggle-btn" type="button" class="btn-outline" title="تبديل المظهر">
+              المظهر
+            </button>
+            <button id="back-to-chat-btn" type="button" class="btn-outline hidden">
+              العودة للمحادثة
+            </button>
+          </div>
+        </header>
+
+        <!-- عرض المحادثة -->
+        <section id="chat-workspace" class="chat-workspace is-empty">
+          <div id="messages-scroll" class="messages-scroll">
+            <!-- شاشة الترحيب المركزية -->
+            <div id="welcome-screen" class="welcome-screen">
+              <h2 class="welcome-heading">ما هو جدول الأعمال اليوم؟</h2>
+            </div>
+
+            <!-- قائمة الرسائل -->
+            <div id="messages-list" class="messages-list hidden"></div>
+          </div>
+
+          <button
+            id="scroll-bottom-btn"
+            type="button"
+            class="scroll-bottom-btn hidden"
+            aria-label="الانتقال إلى نهاية المحادثة"
+          >
+            ↓ الانتقال للأسفل
+          </button>
+
+          <!-- مربع الكتابة -->
+          <div class="composer-dock">
+            <div class="composer-blur-layer" aria-hidden="true"></div>
+            <form id="chat-form" class="composer-box">
+              <textarea
+                id="message-input"
+                rows="1"
+                maxlength="8000"
+                placeholder="اسأل Lumen..."
+                aria-label="نص الرسالة"
+              ></textarea>
+              <div class="composer-toolbar">
+                <div class="composer-controls">
+                  <button
+                    id="web-search-toggle"
+                    type="button"
+                    class="toggle-btn"
+                    aria-pressed="false"
+                  >
+                    بحث في الويب
+                  </button>
+                  <span id="composer-quota" class="composer-meta tabular-nums">
+                    متبقي 5 اليوم
+                  </span>
+                </div>
+                <div class="composer-submit-group">
+                  <button id="stop-stream-btn" type="button" class="btn-stop hidden" aria-label="إيقاف التوليد">
+                    ■
+                  </button>
+                  <button id="send-btn" type="submit" class="btn-send" aria-label="إرسال">↑</button>
+                </div>
+              </div>
+            </form>
+
+            <!-- اقتراحات سريعة تحت مربع الكتابة في شاشة الترحيب -->
+            <div id="starter-actions" class="starter-list">
+              <button
+                type="button"
+                class="starter-card"
+                data-prompt="ما أحدث التطورات في نماذج الذكاء الاصطناعي مفتوحة المصدر هذا العام؟"
+                data-search="true"
+              >
+                <span class="starter-title">بحث في الويب</span>
+              </button>
+              <button
+                type="button"
+                class="starter-card"
+                data-prompt="ساعدني في صياغة بريد إلكتروني احترافي باللغة العربية لطلب شراكة تقنية."
+              >
+                <span class="starter-title">الكتابة أو التحرير</span>
+              </button>
+              <button
+                type="button"
+                class="starter-card"
+                data-prompt="اكتب دالة JavaScript نظيفة للتحقق من صحة البريد الإلكتروني مع شرح الحالات الحدية."
+              >
+                <span class="starter-title">توليد أكواد برمجية</span>
+              </button>
+              <button
+                type="button"
+                class="starter-card"
+                data-prompt="اكتب خطة عملية لتعلم تطوير تطبيقات الويب الحديثة خلال 8 أسابيع باللغة العربية."
+              >
+                <span class="starter-title">تنظيم خطة عمل</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- لوحة تحكم الأدمن -->
+        <section id="admin-workspace" class="admin-workspace hidden">
+          <div class="admin-header">
+            <div>
+              <h2>لوحة تحكم الإدارة</h2>
+              <p>إحصائيات المنصة، إدارة المستخدمين، إعدادات النموذج، وسجلات النظام.</p>
+            </div>
+            <button id="refresh-admin-btn" type="button" class="btn-outline">تحديث البيانات</button>
+          </div>
+
+          <div class="admin-tabs">
+            <button type="button" class="admin-tab active" data-admin-tab="overview">نظرة عامة</button>
+            <button type="button" class="admin-tab" data-admin-tab="users">المستخدمون</button>
+            <button type="button" class="admin-tab" data-admin-tab="settings">إعدادات النموذج</button>
+            <button type="button" class="admin-tab" data-admin-tab="logs">سجلات الأخطاء</button>
+          </div>
+
+          <div id="admin-tab-overview" class="admin-panel">
+            <div id="admin-kpi-grid" class="kpi-grid"></div>
+          </div>
+
+          <div id="admin-tab-users" class="admin-panel hidden">
+            <div class="admin-toolbar">
+              <input
+                id="admin-user-search"
+                type="search"
+                placeholder="ابحث بالبريد أو الاسم..."
+              />
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>المستخدم</th>
+                    <th>البريد الإلكتروني</th>
+                    <th>اليوم</th>
+                    <th>الحد اليومي</th>
+                    <th>الحالة</th>
+                    <th>إجراء</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div id="admin-tab-settings" class="admin-panel hidden">
+            <form id="admin-settings-form" class="settings-form">
+              <div class="form-row-2">
+                <div class="form-group">
+                  <label for="cfg-daily-limit">الحد المجاني اليومي الافتراضي</label>
+                  <input id="cfg-daily-limit" type="number" min="0" max="100000" required />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-model-name">اسم النموذج (اتركه فارغاً لاستخدام TH_MODEL)</label>
+                  <input id="cfg-model-name" type="text" dir="ltr" placeholder="gpt-4o-mini" />
+                </div>
+              </div>
+              <div class="form-row-3">
+                <div class="form-group">
+                  <label for="cfg-temperature">درجة الإبداع (Temperature)</label>
+                  <input id="cfg-temperature" type="number" step="0.1" min="0" max="2" required />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-max-tokens">أقصى طول للرد (Max Tokens)</label>
+                  <input id="cfg-max-tokens" type="number" min="128" max="16384" required />
+                </div>
+                <div class="form-group">
+                  <label for="cfg-context-msgs">عدد رسائل السياق</label>
+                  <input id="cfg-context-msgs" type="number" min="2" max="40" required />
+                </div>
+              </div>
+              <div class="form-group">
+                <label for="cfg-system-prompt">التعليمات النظامية للمساعد (System Prompt)</label>
+                <textarea id="cfg-system-prompt" rows="4"></textarea>
+              </div>
+              <label class="checkbox-row">
+                <input id="cfg-web-search" type="checkbox" />
+                <span>تفعيل البحث في الإنترنت عبر Serper على مستوى المنصة</span>
+              </label>
+              <button type="submit" class="btn-primary">حفظ الإعدادات</button>
+            </form>
+          </div>
+
+          <div id="admin-tab-logs" class="admin-panel hidden">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>الوقت</th>
+                    <th>النوع</th>
+                    <th>المستوى</th>
+                    <th>الرسالة</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-logs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <!-- نافذة الملف الشخصي -->
+    <div id="profile-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>الملف الشخصي</h3>
+          <button id="close-profile-btn" type="button" class="icon-btn-clean" aria-label="إغلاق">✕</button>
+        </div>
+        <form id="profile-form" class="modal-body">
+          <div class="form-group">
+            <label for="profile-username">اسم المستخدم</label>
+            <input id="profile-username" type="text" minlength="2" maxlength="60" required />
+          </div>
+          <div class="form-group">
+            <label for="profile-avatar">رابط الصورة الشخصية (اختياري)</label>
+            <input id="profile-avatar" type="url" dir="ltr" placeholder="https://..." />
+          </div>
+          <div class="profile-info-row">
+            <span>البريد الإلكتروني:</span>
+            <span id="profile-email-val" dir="ltr"></span>
+          </div>
+          <div class="profile-info-row">
+            <span>تاريخ إنشاء الحساب:</span>
+            <span id="profile-created-val" class="tabular-nums"></span>
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn-primary w-full">حفظ التعديلات</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- نافذة إعادة تعيين كلمة المرور -->
+    <div id="recovery-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h3>تعيين كلمة مرور جديدة</h3>
+        </div>
+        <form id="recovery-form" class="modal-body">
+          <div class="form-group">
+            <label for="recovery-password">كلمة المرور الجديدة</label>
+            <input id="recovery-password" type="password" minlength="8" dir="ltr" required />
+          </div>
+          <div class="modal-footer">
+            <button type="submit" class="btn-primary w-full">تحديث كلمة المرور</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
