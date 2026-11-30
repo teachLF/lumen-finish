@@ -1,4 +1,4 @@
-/* نُور AI — تطبيق الواجهة الكامل (JavaScript + Supabase Auth + SSE Streaming) */
+/* Lumen — تطبيق الواجهة الكامل (JavaScript + Supabase Auth + SSE Streaming) */
 (function () {
   'use strict';
 
@@ -707,11 +707,30 @@
       img.referrerPolicy = 'no-referrer';
       els.userAvatarWrap.appendChild(img);
     } else {
-      els.userAvatarWrap.textContent = (data.profile.username || 'ن').slice(0, 1);
+      els.userAvatarWrap.textContent = (data.profile.username || 'L').slice(0, 1);
     }
 
     updateQuotaUi();
     await loadChats();
+  }
+
+  function translateAuthError(rawMessage) {
+    const msg = String(rawMessage || '').trim();
+    const lower = msg.toLowerCase();
+
+    if (lower.includes('email not confirmed')) {
+      return 'هذا الحساب تم إنشاؤه مسبقاً قبل إلغاء التحقق وما زال معلقاً في Supabase. يمكنك التسجيل ببريد جديد للدخول فوراً أو تفعيل/حذف الحساب القديم من لوحة Supabase.';
+    }
+    if (lower.includes('invalid login credentials')) {
+      return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+    }
+    if (lower.includes('user already registered') || lower.includes('مسجل مسبقاً')) {
+      return 'هذا البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول مباشرة.';
+    }
+    if (lower.includes('signups not allowed')) {
+      return 'التسجيل الجديد معطل حالياً من إعدادات Supabase Authentication.';
+    }
+    return msg || 'فشل تنفيذ العملية';
   }
 
   function switchAuthMode(mode) {
@@ -726,6 +745,9 @@
     els.authUsernameGroup.classList.toggle('hidden', !isRegister);
     els.authPasswordGroup.classList.toggle('hidden', isForgot);
     els.authConfirmGroup.classList.toggle('hidden', !isRegister);
+    els.authUsername.required = isRegister;
+    els.authPassword.required = !isForgot;
+    els.authPasswordConfirm.required = isRegister;
     els.authNotice.classList.add('hidden');
     els.authError.classList.add('hidden');
 
@@ -747,6 +769,7 @@
     const username = els.authUsername.value.trim();
     const confirm = els.authPasswordConfirm.value;
 
+    els.authSubmitBtn.disabled = true;
     try {
       if (state.authMode === 'forgot') {
         const { error } = await state.supabase.auth.resetPasswordForEmail(email, {
@@ -763,29 +786,32 @@
         if (password.length < 8) throw new Error('كلمة المرور يجب أن تكون 8 أحرف على الأقل.');
         if (password !== confirm) throw new Error('كلمتا المرور غير متطابقتين.');
 
-        const { data, error } = await state.supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { username },
-            emailRedirectTo: window.location.origin,
-          },
+        const regRes = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'register',
+            email,
+            password,
+            username,
+          }),
         });
-        if (error) throw error;
-
-        if (!data.session) {
-          els.authNotice.textContent =
-            'تم إنشاء الحساب! يرجى تفعيل بريدك الإلكتروني عبر الرابط المرسل إليك ثم تسجيل الدخول.';
-          els.authNotice.classList.remove('hidden');
-          return;
+        const regData = await regRes.json().catch(() => ({}));
+        if (!regRes.ok) {
+          throw new Error(regData.error || 'تعذر إنشاء الحساب حالياً.');
         }
+
+        const { error } = await state.supabase.auth.signInWithPassword({ email, password });
+        if (error) throw error;
       } else {
         const { error } = await state.supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
       }
     } catch (err) {
-      els.authError.textContent = err.message || 'فشل تنفيذ العملية';
+      els.authError.textContent = translateAuthError(err?.message);
       els.authError.classList.remove('hidden');
+    } finally {
+      els.authSubmitBtn.disabled = false;
     }
   }
 
@@ -1175,6 +1201,19 @@
     applyTheme(state.theme);
     bindElements();
     attachEvents();
+
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+    const hashParams = new URLSearchParams(hashRaw);
+    const urlErr =
+      searchParams.get('error_description') ||
+      hashParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error');
+    if (urlErr && els.authError) {
+      els.authError.textContent = translateAuthError(decodeURIComponent(urlErr.replace(/\+/g, ' ')));
+      els.authError.classList.remove('hidden');
+    }
 
     const cfgRes = await fetch('/api/auth?action=config');
     const cfg = await cfgRes.json().catch(() => ({}));

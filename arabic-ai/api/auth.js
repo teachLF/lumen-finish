@@ -52,6 +52,68 @@ export default async function handler(req, res) {
     });
   }
 
+  if (req.method === 'POST') {
+    const regRate = checkRateLimit(`register:${ip}`, 20, 60_000);
+    if (!regRate.allowed) {
+      return sendError(res, 429, 'طلبات كثيرة جداً. يرجى الانتظار قليلاً.');
+    }
+
+    if (!isSupabaseConfigured()) {
+      return sendError(res, 503, 'إعدادات Supabase غير مكتملة على الخادم.');
+    }
+
+    let body;
+    try {
+      body = await parseJsonBody(req);
+    } catch {
+      return sendError(res, 400, 'تنسيق البيانات غير صالح.');
+    }
+
+    const postAction = typeof body.action === 'string' ? body.action.trim() : 'register';
+    if (postAction !== 'register') {
+      return sendError(res, 400, 'الإجراء غير مدعوم.');
+    }
+
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    const username = sanitizeText(body.username, 60);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return sendError(res, 400, 'يرجى إدخال بريد إلكتروني صحيح.');
+    }
+    if (username.length < 2) {
+      return sendError(res, 400, 'يجب أن يكون اسم المستخدم حرفين على الأقل.');
+    }
+    if (password.length < 8 || password.length > 128) {
+      return sendError(res, 400, 'كلمة المرور يجب أن تكون بين 8 و128 حرفاً.');
+    }
+
+    const admin = getSupabaseAdmin();
+    const { data: created, error: createErr } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: { username },
+      app_metadata: { instant_signup: true },
+    });
+
+    if (createErr || !created?.user) {
+      const msg = (createErr?.message || '').toLowerCase();
+      if (msg.includes('already') || msg.includes('exists') || createErr?.status === 422) {
+        return sendError(res, 409, 'هذا البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول مباشرة.');
+      }
+      return sendError(res, 400, createErr?.message || 'تعذر إنشاء الحساب حالياً.');
+    }
+
+    return sendJson(res, 201, {
+      ok: true,
+      user: {
+        id: created.user.id,
+        email: created.user.email,
+      },
+    });
+  }
+
   const auth = await requireAuth(req, res);
   if (!auth) return;
 

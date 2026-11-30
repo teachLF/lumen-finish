@@ -12,6 +12,39 @@ interface AuthViewProps {
 
 type AuthMode = 'login' | 'register' | 'forgot';
 
+function translateAuthError(rawMessage?: string): string {
+  const msg = String(rawMessage || '').trim();
+  const lower = msg.toLowerCase();
+
+  if (lower.includes('email not confirmed')) {
+    return 'هذا الحساب تم إنشاؤه مسبقاً قبل إلغاء التحقق وما زال معلقاً في Supabase. يمكنك التسجيل ببريد جديد للدخول فوراً أو تفعيل/حذف الحساب القديم من لوحة Supabase.';
+  }
+  if (lower.includes('invalid login credentials')) {
+    return 'البريد الإلكتروني أو كلمة المرور غير صحيحة.';
+  }
+  if (lower.includes('user already registered') || lower.includes('مسجل مسبقاً')) {
+    return 'هذا البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول مباشرة.';
+  }
+  if (lower.includes('signups not allowed')) {
+    return 'التسجيل الجديد معطل حالياً من إعدادات Supabase Authentication.';
+  }
+  return msg || 'حدث خطأ أثناء تنفيذ الطلب.';
+}
+
+function getInitialUrlError(): string {
+  if (typeof window === 'undefined') return '';
+  const searchParams = new URLSearchParams(window.location.search);
+  const hashRaw = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+  const hashParams = new URLSearchParams(hashRaw);
+  const errDesc =
+    searchParams.get('error_description') ||
+    hashParams.get('error_description') ||
+    searchParams.get('error') ||
+    hashParams.get('error');
+  if (!errDesc) return '';
+  return translateAuthError(decodeURIComponent(errDesc.replace(/\+/g, ' ')));
+}
+
 export default function AuthView({ supabase, configured, onOpenSetup }: AuthViewProps) {
   const [mode, setMode] = useState<AuthMode>('login');
   const [username, setUsername] = useState('');
@@ -20,7 +53,7 @@ export default function AuthView({ supabase, configured, onOpenSetup }: AuthView
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState('');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(getInitialUrlError);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,21 +84,26 @@ export default function AuthView({ supabase, configured, onOpenSetup }: AuthView
           throw new Error('كلمتا المرور غير متطابقتين.');
         }
 
-        const { data, error: signUpErr } = await supabase.auth.signUp({
+        const regRes = await fetch('/api/auth', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'register',
+            email: email.trim(),
+            password,
+            username: username.trim(),
+          }),
+        });
+        const regData = (await regRes.json().catch(() => ({}))) as { error?: string };
+        if (!regRes.ok) {
+          throw new Error(regData.error || 'تعذر إنشاء الحساب حالياً.');
+        }
+
+        const { error: signInErr } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
-          options: {
-            data: { username: username.trim() },
-            emailRedirectTo: window.location.origin,
-          },
         });
-        if (signUpErr) throw signUpErr;
-
-        if (!data.session) {
-          setNotice(
-            'تم إنشاء حسابك بنجاح! يرجى فتح رسالة التحقق المرسلة إلى بريدك الإلكتروني لتفعيل الحساب.'
-          );
-        }
+        if (signInErr) throw signInErr;
       } else {
         const { error: signInErr } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -74,7 +112,7 @@ export default function AuthView({ supabase, configured, onOpenSetup }: AuthView
         if (signInErr) throw signInErr;
       }
     } catch (err) {
-      setError((err as Error)?.message || 'حدث خطأ أثناء تنفيذ الطلب.');
+      setError(translateAuthError((err as Error)?.message));
     } finally {
       setLoading(false);
     }
@@ -193,13 +231,13 @@ export default function AuthView({ supabase, configured, onOpenSetup }: AuthView
           )}
 
           {notice && (
-            <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/30 p-3 text-xs text-emerald-200">
+            <div className="rounded-xl border border-emerald-500/35 bg-emerald-950/30 p-3 text-xs leading-relaxed text-emerald-200">
               {notice}
             </div>
           )}
 
           {error && (
-            <div className="rounded-xl border border-red-500/35 bg-red-950/30 p-3 text-xs text-red-200">
+            <div className="rounded-xl border border-red-500/35 bg-red-950/30 p-3 text-xs leading-relaxed text-red-200">
               {error}
             </div>
           )}

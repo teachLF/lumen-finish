@@ -119,7 +119,8 @@ export async function requireAuth(
       adminEmail &&
       user.email &&
       user.email.toLowerCase() === adminEmail &&
-      Boolean(user.email_confirmed_at)
+      Boolean(user.email_confirmed_at) &&
+      !user.app_metadata?.instant_signup
     ) {
       const { data: promoted } = await supabaseAdmin
         .from('admin_roles')

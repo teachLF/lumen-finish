@@ -1,4 +1,4 @@
-# نُور AI — منصة الذكاء الاصطناعي العربية المتكاملة
+# Lumen — منصة الذكاء الاصطناعي العربية المتكاملة
 
 منصة ذكاء اصطناعي عربية احترافية مبنية بتقنيات **HTML5 + CSS3 + JavaScript** و**Vercel Serverless Functions (Node.js)** مع **Supabase PostgreSQL + Supabase Auth** و**TokenHarbor API** و**Serper Web Search API**.
 
@@ -28,10 +28,10 @@
 3. اضغط **Run** وتأكد من نجاح إنشاء الجداول الثمانية وسياسات RLS والدوال.
 
 ### 3. إعداد تسجيل الدخول في Supabase
-1. افتح **Authentication → Providers → Email** وتأكد من تفعيل **Enable Email provider** و**Confirm email**.
+1. افتح **Authentication → Providers → Email** وتأكد من تفعيل **Enable Email provider** (التسجيل في الموقع يعمل الآن فورياً دون الحاجة لرسالة تحقق عبر البريد الإلكتروني).
 2. افتح **Authentication → URL Configuration**:
-   - ضع رابط موقعك على Vercel في **Site URL** (مثل `https://noor-ai.vercel.app`).
-   - أضف نفس الرابط في **Redirect URLs** لدعم التحقق من البريد واستعادة كلمة المرور.
+   - ضع رابط موقعك على Vercel في **Site URL** (مثل `https://lumen-ai.vercel.app`).
+   - أضف `https://lumen-ai.vercel.app/**` في **Redirect URLs** لدعم استعادة كلمة المرور عند الحاجة.
 
 ### 4. الحصول على مفاتيح Supabase
 من **Project Settings → API** انسخ القيم التالية:
@@ -86,4 +86,5 @@
 - **خطأ 401 عند إرسال رسالة**: تأكد من تطابق `SUPABASE_URL` و`SUPABASE_ANON_KEY` و`SUPABASE_SERVICE_ROLE_KEY` لنفس المشروع في Supabase.
 - **فشل توليد الرد من الذكاء الاصطناعي**: تحقق من صحة `TH_URL` و`TH_KEY` و`TH_MODEL` في إعدادات البيئة بـ Vercel، ثم أعد النشر (**Redeploy**).
 - **عدم ظهور مصادر البحث**: تأكد من صحة `SERPER_API_KEY` ومن تفعيل خيار البحث في لوحة الإدارة وفي مربع الإرسال.
-- **عدم عمل رابط استعادة كلمة المرور**: تأكد من إضافة رابط Vercel الصحيح داخل **Redirect URLs** في إعدادات المصادقة بـ Supabase.
+- **مشكلة دخول حساب مسجل سابقاً قبل إلغاء التحقق**: إذا سجّلت بحساب قبل التحديث ولم يصلك بريد التفعيل، سجّل ببريد جديد للدخول فوراً أو فعّل/احذف الحساب القديم من لوحة **Supabase → Authentication → Users**.
+- **عدم عمل رابط استعادة كلمة المرور**: تأكد من إضافة رابط Vercel الصحيح مع `/**` داخل **Redirect URLs** في إعدادات المصادقة بـ Supabase.

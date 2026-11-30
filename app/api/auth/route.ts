@@ -270,3 +270,69 @@ export async function PATCH(req: NextRequest) {
 
   return NextResponse.json({ profile: updated });
 }
+
+export async function POST(req: NextRequest) {
+  const ip = getClientIp(req);
+  const rate = checkRateLimit(`register:${ip}`, 20, 60_000);
+  if (!rate.allowed) {
+    return errorJson(429, 'طلبات كثيرة جداً. يرجى الانتظار قليلاً.');
+  }
+
+  if (!isSupabaseConfigured()) {
+    return errorJson(503, 'إعدادات Supabase غير مكتملة على الخادم.');
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return errorJson(400, 'تنسيق البيانات غير صالح.');
+  }
+
+  const action = typeof body.action === 'string' ? body.action.trim() : 'register';
+  if (action !== 'register') {
+    return errorJson(400, 'الإجراء غير مدعوم.');
+  }
+
+  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const password = typeof body.password === 'string' ? body.password : '';
+  const username = sanitizeText(body.username, 60);
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+    return errorJson(400, 'يرجى إدخال بريد إلكتروني صحيح.');
+  }
+  if (username.length < 2) {
+    return errorJson(400, 'يجب أن يكون اسم المستخدم حرفين على الأقل.');
+  }
+  if (password.length < 8 || password.length > 128) {
+    return errorJson(400, 'كلمة المرور يجب أن تكون بين 8 و128 حرفاً.');
+  }
+
+  const admin = getSupabaseAdmin();
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { username },
+    app_metadata: { instant_signup: true },
+  });
+
+  if (createErr || !created?.user) {
+    const msg = (createErr?.message || '').toLowerCase();
+    if (msg.includes('already') || msg.includes('exists') || createErr?.status === 422) {
+      return errorJson(409, 'هذا البريد الإلكتروني مسجل مسبقاً. يمكنك تسجيل الدخول مباشرة.');
+    }
+    return errorJson(400, createErr?.message || 'تعذر إنشاء الحساب حالياً.');
+  }
+
+  return NextResponse.json(
+    {
+      ok: true,
+      user: {
+        id: created.user.id,
+        email: created.user.email,
+      },
+    },
+    { status: 201 }
+  );
+}
